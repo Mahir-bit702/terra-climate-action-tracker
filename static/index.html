@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Track emissions, prioritize climate actions, and verify progress." />
+    <title>Terra — Climate Action Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+    <header class="topbar">
+      <a class="brand" href="#"><span class="brand-mark">T</span><span>Terra</span></a>
+      <nav><a href="#overview">Overview</a><a href="#actions">Actions</a><a href="#planner">AI planner</a></nav>
+      <div id="sync-pill" class="sync-pill"><span></span> Local mode</div>
+    </header>
+
+    <main>
+      <section class="hero" id="overview">
+        <div>
+          <p class="eyebrow">CLIMATE OPERATING SYSTEM</p>
+          <h1>Turn climate ambition into <em>measurable action.</em></h1>
+          <p class="hero-copy">Build a baseline, prioritize the changes that matter, and keep evidence of every tonne reduced.</p>
+        </div>
+        <button id="plan-button" class="primary-button"><span>✦</span> Generate 90-day plan</button>
+      </section>
+
+      <section class="metric-grid">
+        <article class="metric-card carbon-card">
+          <p>Annual footprint</p>
+          <div><strong id="total-emissions">—</strong><span>tCO₂e</span></div>
+          <small>Illustrative baseline</small>
+        </article>
+        <article class="metric-card">
+          <p>Reduction committed</p>
+          <div><strong id="potential-reduction">—</strong><span>tCO₂e</span></div>
+          <small id="target-copy">Toward target</small>
+        </article>
+        <article class="metric-card">
+          <p>Verified reduction</p>
+          <div><strong id="verified-reduction">—</strong><span>tCO₂e</span></div>
+          <small>Backed by completed actions</small>
+        </article>
+        <article class="metric-card progress-card">
+          <p>Actions completed</p>
+          <div><strong id="completed-count">—</strong><span id="total-count">/ —</span></div>
+          <div class="progress"><i id="completion-bar"></i></div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="panel footprint-panel">
+          <div class="panel-head">
+            <div><p class="eyebrow">BASELINE</p><h2>Where emissions come from</h2></div>
+            <button id="edit-baseline" class="quiet-button">Edit baseline</button>
+          </div>
+          <div id="emission-bars" class="emission-bars"></div>
+          <p class="method-note">Uses transparent, illustrative global-average factors. Replace them with local verified factors before formal reporting.</p>
+        </article>
+
+        <article class="panel focus-panel">
+          <p class="eyebrow">THIS QUARTER</p>
+          <h2>Focus on the biggest levers</h2>
+          <div class="focus-ring"><span id="focus-percent">0%</span><small>of committed<br />impact underway</small></div>
+          <div id="focus-list" class="focus-list"></div>
+        </article>
+      </section>
+
+      <section class="panel actions-panel" id="actions">
+        <div class="panel-head">
+          <div><p class="eyebrow">ACTION REGISTER</p><h2>Ranked by climate impact</h2></div>
+          <div class="action-controls">
+            <select id="action-filter" aria-label="Filter actions"><option value="all">All actions</option><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="done">Done</option></select>
+            <button id="add-action" class="secondary-button">+ Add action</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Action</th><th>Impact</th><th>Confidence</th><th>Owner</th><th>Deadline</th><th>Status</th></tr></thead>
+            <tbody id="actions-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="planner" id="planner">
+        <div>
+          <p class="eyebrow">TERRA AI</p>
+          <h2>A plan grounded in your numbers.</h2>
+          <p>Terra finds the highest-impact next steps, names the evidence to collect, and flags uncertainty instead of hiding it.</p>
+        </div>
+        <div id="plan-output" class="plan-output"><p>Generate a plan to see your next 90 days.</p></div>
+      </section>
+    </main>
+
+    <dialog id="baseline-dialog">
+      <form id="baseline-form" method="dialog">
+        <div class="dialog-head"><div><p class="eyebrow">UPDATE BASELINE</p><h2>Monthly activity</h2></div><button class="icon-button" value="cancel">×</button></div>
+        <label>Electricity <span>kWh / month</span><input name="electricity" type="number" min="0" step="1" required /></label>
+        <label>Driving <span>km / month</span><input name="driving" type="number" min="0" step="1" required /></label>
+        <label>Flights <span>passenger-km / year</span><input name="flights" type="number" min="0" step="1" required /></label>
+        <label>High-carbon meals <span>per day</span><input name="diet" type="number" min="0" step="0.1" required /></label>
+        <label>Landfilled waste <span>kg / week</span><input name="waste" type="number" min="0" step="0.1" required /></label>
+        <div class="dialog-actions"><button value="cancel" class="quiet-button">Cancel</button><button id="save-baseline" value="default" class="primary-button">Save baseline</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="action-dialog">
+      <form id="action-form" method="dialog">
+        <div class="dialog-head"><div><p class="eyebrow">NEW COMMITMENT</p><h2>Add climate action</h2></div><button class="icon-button" value="cancel">×</button></div>
+        <label>Action title<input name="title" maxlength="140" required placeholder="e.g. Move office to renewable tariff" /></label>
+        <div class="form-row"><label>Category<select name="category"><option>electricity</option><option>driving</option><option>flights</option><option>diet</option><option>waste</option></select></label><label>Annual reduction <span>tCO₂e</span><input name="reduction" type="number" min="0" step="0.01" required /></label></div>
+        <div class="form-row"><label>Owner<input name="owner" required placeholder="Team or person" /></label><label>Deadline<input name="deadline" type="date" /></label></div>
+        <div class="form-row"><label>Cost<select name="cost"><option>low</option><option>medium</option><option>high</option></select></label><label>Effort<select name="effort"><option>low</option><option selected>medium</option><option>high</option></select></label></div>
+        <label>Evidence<input name="evidence" placeholder="How will progress be verified?" /></label>
+        <div class="dialog-actions"><button value="cancel" class="quiet-button">Cancel</button><button id="save-action" value="default" class="primary-button">Add action</button></div>
+      </form>
+    </dialog>
+
+    <div id="toast" role="status"></div>
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
