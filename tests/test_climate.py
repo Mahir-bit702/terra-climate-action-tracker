@@ -1,4 +1,4 @@
-from climate import action_score, annual_emissions, summarize_actions
+from climate import action_score, annual_emissions, factor_catalog, summarize_actions
 
 
 def test_annual_emissions_total_matches_categories():
@@ -11,6 +11,15 @@ def test_annual_emissions_total_matches_categories():
 def test_negative_inputs_are_clamped():
     result = annual_emissions({"electricity": -5})
     assert result["electricity"] == 0
+
+
+def test_malaysia_regions_use_official_2024_factors():
+    inputs = {"electricity": 100}
+    peninsular = annual_emissions(inputs, "malaysia_peninsular_2024")["electricity"]
+    sarawak = annual_emissions(inputs, "malaysia_sarawak_2024")["electricity"]
+    assert peninsular == 0.888
+    assert sarawak == 0.239
+    assert factor_catalog()["factors"]["driving"]["source_url"].startswith("https://www.gov.uk")
 
 
 def test_action_score_rewards_confident_low_cost_action():

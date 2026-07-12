@@ -20,11 +20,11 @@ def status() -> dict[str, object]:
     }
 
 
-def get_tools(user_id: str) -> list:
+def get_tools(user_id: str, toolkits: list[str] | None = None) -> list:
     """Return provider-wrapped tools only after explicit environment opt-in."""
     current = status()
     if not current["enabled"]:
-        return []
+        raise RuntimeError("Composio is not enabled")
     os.environ.setdefault("COMPOSIO_CACHE_DIR", "data/.composio")
     try:
         from composio import Composio
@@ -33,5 +33,9 @@ def get_tools(user_id: str) -> list:
         raise RuntimeError("Install the composio optional dependencies first") from exc
 
     composio = Composio(provider=OpenAIAgentsProvider())
-    toolkits = [name.strip() for name in os.getenv("COMPOSIO_TOOLKITS", "GOOGLESHEETS,SLACK").split(",") if name.strip()]
-    return list(composio.tools.get(user_id=user_id, toolkits=toolkits))
+    selected = toolkits or [
+        name.strip()
+        for name in os.getenv("COMPOSIO_TOOLKITS", "GOOGLESHEETS,SLACK").split(",")
+        if name.strip()
+    ]
+    return list(composio.tools.get(user_id=user_id, toolkits=selected))

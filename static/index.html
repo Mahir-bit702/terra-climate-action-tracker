@@ -15,8 +15,12 @@
     <div class="ambient ambient-two"></div>
     <header class="topbar">
       <a class="brand" href="#"><span class="brand-mark">T</span><span>Terra</span></a>
-      <nav><a href="#overview">Overview</a><a href="#actions">Actions</a><a href="#planner">AI planner</a></nav>
-      <div id="sync-pill" class="sync-pill"><span></span> Local mode</div>
+      <nav><a href="#overview">Overview</a><a href="#actions">Actions</a><a href="#methodology">Methodology</a><a href="#planner">AI planner</a></nav>
+      <div class="topbar-actions">
+        <div id="sync-pill" class="sync-pill"><span></span> Local mode</div>
+        <span id="user-name" class="user-name"></span>
+        <button id="logout-button" class="logout-button" hidden>Log out</button>
+      </div>
     </header>
 
     <main>
@@ -55,11 +59,14 @@
       <section class="dashboard-grid">
         <article class="panel footprint-panel">
           <div class="panel-head">
-            <div><p class="eyebrow">BASELINE</p><h2>Where emissions come from</h2></div>
-            <button id="edit-baseline" class="quiet-button">Edit baseline</button>
+            <div><p class="eyebrow">SOURCED BASELINE</p><h2>Where emissions come from</h2></div>
+            <div class="baseline-controls">
+              <select id="factor-set" aria-label="Select electricity grid"></select>
+              <button id="edit-baseline" class="quiet-button">Edit baseline</button>
+            </div>
           </div>
           <div id="emission-bars" class="emission-bars"></div>
-          <p class="method-note">Uses transparent, illustrative global-average factors. Replace them with local verified factors before formal reporting.</p>
+          <p id="factor-note" class="method-note">Loading factor methodology…</p>
         </article>
 
         <article class="panel focus-panel">
@@ -67,6 +74,27 @@
           <h2>Focus on the biggest levers</h2>
           <div class="focus-ring"><span id="focus-percent">0%</span><small>of committed<br />impact underway</small></div>
           <div id="focus-list" class="focus-list"></div>
+        </article>
+      </section>
+
+      <section class="panel methodology-panel" id="methodology">
+        <div class="panel-head">
+          <div><p class="eyebrow">AUDITABLE METHODOLOGY</p><h2>Every factor has a source</h2></div>
+          <a class="source-link" href="https://github.com/Mahir-bit702/terra-climate-action-tracker/blob/main/docs/methodology.md" target="_blank" rel="noreferrer">Read methodology ↗</a>
+        </div>
+        <div id="factor-cards" class="factor-cards"></div>
+      </section>
+
+      <section class="integration-grid" id="integrations">
+        <article class="integration-card">
+          <div class="integration-icon">▦</div>
+          <div><p class="eyebrow">GOOGLE SHEETS</p><h2>Export the action register</h2><p>Create a shareable spreadsheet with your baseline, progress, and evidence.</p></div>
+          <button id="export-sheets" class="secondary-button">Export to Sheets</button>
+        </article>
+        <article class="integration-card">
+          <div class="integration-icon">#</div>
+          <div><p class="eyebrow">SLACK</p><h2>Share a progress update</h2><p>Post one concise, evidence-aware climate summary to a chosen channel.</p></div>
+          <div class="slack-controls"><input id="slack-channel" aria-label="Slack channel" placeholder="#sustainability" /><button id="share-slack" class="secondary-button">Send update</button></div>
         </article>
       </section>
 
@@ -98,25 +126,38 @@
 
     <dialog id="baseline-dialog">
       <form id="baseline-form" method="dialog">
-        <div class="dialog-head"><div><p class="eyebrow">UPDATE BASELINE</p><h2>Monthly activity</h2></div><button class="icon-button" value="cancel">×</button></div>
+        <div class="dialog-head"><div><p class="eyebrow">UPDATE BASELINE</p><h2>Monthly activity</h2></div><button class="icon-button" type="button" data-close-dialog>×</button></div>
         <label>Electricity <span>kWh / month</span><input name="electricity" type="number" min="0" step="1" required /></label>
         <label>Driving <span>km / month</span><input name="driving" type="number" min="0" step="1" required /></label>
         <label>Flights <span>passenger-km / year</span><input name="flights" type="number" min="0" step="1" required /></label>
         <label>High-carbon meals <span>per day</span><input name="diet" type="number" min="0" step="0.1" required /></label>
         <label>Landfilled waste <span>kg / week</span><input name="waste" type="number" min="0" step="0.1" required /></label>
-        <div class="dialog-actions"><button value="cancel" class="quiet-button">Cancel</button><button id="save-baseline" value="default" class="primary-button">Save baseline</button></div>
+        <div class="dialog-actions"><button type="button" data-close-dialog class="quiet-button">Cancel</button><button id="save-baseline" type="submit" class="primary-button">Save baseline</button></div>
       </form>
     </dialog>
 
     <dialog id="action-dialog">
       <form id="action-form" method="dialog">
-        <div class="dialog-head"><div><p class="eyebrow">NEW COMMITMENT</p><h2>Add climate action</h2></div><button class="icon-button" value="cancel">×</button></div>
+        <div class="dialog-head"><div><p class="eyebrow">NEW COMMITMENT</p><h2>Add climate action</h2></div><button class="icon-button" type="button" data-close-dialog>×</button></div>
         <label>Action title<input name="title" maxlength="140" required placeholder="e.g. Move office to renewable tariff" /></label>
         <div class="form-row"><label>Category<select name="category"><option>electricity</option><option>driving</option><option>flights</option><option>diet</option><option>waste</option></select></label><label>Annual reduction <span>tCO₂e</span><input name="reduction" type="number" min="0" step="0.01" required /></label></div>
         <div class="form-row"><label>Owner<input name="owner" required placeholder="Team or person" /></label><label>Deadline<input name="deadline" type="date" /></label></div>
         <div class="form-row"><label>Cost<select name="cost"><option>low</option><option>medium</option><option>high</option></select></label><label>Effort<select name="effort"><option>low</option><option selected>medium</option><option>high</option></select></label></div>
         <label>Evidence<input name="evidence" placeholder="How will progress be verified?" /></label>
-        <div class="dialog-actions"><button value="cancel" class="quiet-button">Cancel</button><button id="save-action" value="default" class="primary-button">Add action</button></div>
+        <div class="dialog-actions"><button type="button" data-close-dialog class="quiet-button">Cancel</button><button id="save-action" type="submit" class="primary-button">Add action</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="auth-dialog" class="auth-dialog">
+      <form id="auth-form">
+        <div class="auth-brand"><span class="brand-mark">T</span><span>Terra</span></div>
+        <div><p class="eyebrow">YOUR CLIMATE WORKSPACE</p><h2 id="auth-title">Create your account</h2><p id="auth-copy" class="auth-copy">Your baseline and actions stay separated from every other user.</p></div>
+        <label id="auth-name-label">Name<input name="name" autocomplete="name" minlength="2" maxlength="80" placeholder="Your name or team" /></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></label>
+        <label>Password <span>At least 10 characters</span><input name="password" type="password" autocomplete="new-password" minlength="10" required /></label>
+        <button id="auth-submit" class="primary-button" type="submit">Create account</button>
+        <button id="auth-toggle" class="auth-toggle" type="button">Already have an account? Sign in</button>
+        <p id="auth-error" class="auth-error" role="alert"></p>
       </form>
     </dialog>
 

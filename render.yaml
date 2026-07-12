@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: terra-climate-action-tracker
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-5.4-mini
+      - key: COMPOSIO_API_KEY
+        sync: false
+      - key: COMPOSIO_ENABLED
+        value: "false"
+      - key: TRACKER_DB_FILE
+        value: /tmp/terra.db
+      - key: SESSION_COOKIE_SECURE
+        value: "true"

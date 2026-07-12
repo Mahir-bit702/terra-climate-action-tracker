@@ -1,8 +1,8 @@
-"""Deterministic climate calculations used by both the API and agent."""
+"""Transparent climate calculations used by both the API and agent."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 
 @dataclass(frozen=True)
@@ -10,31 +10,118 @@ class EmissionFactor:
     label: str
     factor: float
     unit: str
+    source_label: str
+    source_url: str
+    year: int | None
+    quality: str
 
 
-# Illustrative global-average factors for an MVP, not an audited inventory.
-FACTORS = {
-    "electricity": EmissionFactor("Electricity", 0.475, "kg CO2e / kWh"),
-    "driving": EmissionFactor("Driving", 0.192, "kg CO2e / km"),
-    "flights": EmissionFactor("Flights", 0.150, "kg CO2e / passenger-km"),
-    "diet": EmissionFactor("Diet", 2.25, "kg CO2e / meal"),
-    "waste": EmissionFactor("Landfilled waste", 0.586, "kg CO2e / kg"),
+MALAYSIA_GRID_SOURCE = (
+    "https://myenergystats.st.gov.my/documents/d/guest/"
+    "grid-emission-factor-gef-in-malaysia-2022-2024-provisional-"
+)
+UK_2025_SOURCE = (
+    "https://www.gov.uk/government/publications/"
+    "greenhouse-gas-reporting-conversion-factors-2025"
+)
+
+FACTOR_SETS = {
+    "malaysia_peninsular_2024": {
+        "label": "Peninsular Malaysia · 2024",
+        "electricity": 0.740,
+        "year": 2024,
+        "provisional": True,
+    },
+    "malaysia_sabah_2024": {
+        "label": "Sabah · 2024",
+        "electricity": 0.539,
+        "year": 2024,
+        "provisional": True,
+    },
+    "malaysia_sarawak_2024": {
+        "label": "Sarawak · 2024",
+        "electricity": 0.199,
+        "year": 2024,
+        "provisional": True,
+    },
+}
+DEFAULT_FACTOR_SET = "malaysia_peninsular_2024"
+
+COMMON_FACTORS = {
+    "driving": EmissionFactor(
+        "Average car, unknown fuel",
+        0.17304,
+        "kg CO2e / km",
+        "UK Government GHG Conversion Factors 2025",
+        UK_2025_SOURCE,
+        2025,
+        "official factor",
+    ),
+    "flights": EmissionFactor(
+        "International average passenger flight, including non-CO2 effects",
+        0.14253,
+        "kg CO2e / passenger-km",
+        "UK Government GHG Conversion Factors 2025",
+        UK_2025_SOURCE,
+        2025,
+        "official planning factor",
+    ),
+    "diet": EmissionFactor(
+        "High-carbon meal planning proxy",
+        2.25,
+        "kg CO2e / meal",
+        "Terra planning proxy — replace with supplier-specific life-cycle data",
+        "",
+        None,
+        "proxy",
+    ),
+    "waste": EmissionFactor(
+        "Household residual waste sent to landfill",
+        0.49724244,
+        "kg CO2e / kg",
+        "UK Government GHG Conversion Factors 2025",
+        UK_2025_SOURCE,
+        2025,
+        "official factor",
+    ),
 }
 
 
-def annual_emissions(inputs: dict[str, float]) -> dict[str, float]:
-    """Return annual tonnes CO2e by category and total."""
-    multipliers = {
-        "electricity": 12,
-        "driving": 12,
-        "flights": 1,
-        "diet": 365,
-        "waste": 52,
+def factor_catalog(factor_set: str = DEFAULT_FACTOR_SET) -> dict:
+    selected = FACTOR_SETS.get(factor_set, FACTOR_SETS[DEFAULT_FACTOR_SET])
+    electricity = EmissionFactor(
+        "Grid electricity",
+        selected["electricity"],
+        "kg CO2e / kWh",
+        "Energy Commission Malaysia — Grid Emission Factor 2022–2024",
+        MALAYSIA_GRID_SOURCE,
+        selected["year"],
+        "official provisional factor",
+    )
+    return {
+        "selected_set": factor_set if factor_set in FACTOR_SETS else DEFAULT_FACTOR_SET,
+        "selected_label": selected["label"],
+        "available_sets": [
+            {"id": key, "label": value["label"], "provisional": value["provisional"]}
+            for key, value in FACTOR_SETS.items()
+        ],
+        "factors": {"electricity": asdict(electricity), **{k: asdict(v) for k, v in COMMON_FACTORS.items()}},
+        "disclaimer": "Planning estimates only; not an audited greenhouse-gas inventory.",
     }
+
+
+def annual_emissions(inputs: dict[str, float], factor_set: str = DEFAULT_FACTOR_SET) -> dict[str, float]:
+    """Return annual tonnes CO2e by category and total."""
+    selected = FACTOR_SETS.get(factor_set, FACTOR_SETS[DEFAULT_FACTOR_SET])
+    factors = {
+        "electricity": selected["electricity"],
+        **{key: item.factor for key, item in COMMON_FACTORS.items()},
+    }
+    multipliers = {"electricity": 12, "driving": 12, "flights": 1, "diet": 365, "waste": 52}
     result: dict[str, float] = {}
-    for key, factor in FACTORS.items():
+    for key, factor in factors.items():
         value = max(0.0, float(inputs.get(key, 0)))
-        result[key] = round(value * multipliers[key] * factor.factor / 1000, 3)
+        result[key] = round(value * multipliers[key] * factor / 1000, 3)
     result["total"] = round(sum(result.values()), 3)
     return result
 

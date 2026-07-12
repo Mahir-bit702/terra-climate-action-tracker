@@ -21,7 +21,7 @@ function Has-ConfiguredKey([string]$Path, [string]$Name) {
 
 Write-Host ""
 Write-Host "Terra Climate Action Tracker" -ForegroundColor Green
-Write-Host "Setting up the application. Keys entered below are hidden." -ForegroundColor DarkGray
+Write-Host "Setting up the application. Keys entered below are hidden; press Enter to skip optional features." -ForegroundColor DarkGray
 Write-Host ""
 
 if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
@@ -43,29 +43,30 @@ $NeedsComposio = -not (Has-ConfiguredKey $EnvFile "COMPOSIO_API_KEY")
 
 if ($NeedsOpenAI -or $NeedsComposio) {
     if ($NeedsOpenAI) {
-        $OpenAIKey = Read-PrivateValue "Paste your OpenAI API key"
-        if ([string]::IsNullOrWhiteSpace($OpenAIKey)) { throw "An OpenAI API key is required." }
+        $OpenAIKey = Read-PrivateValue "OpenAI API key (optional AI planner)"
     }
     else {
         $OpenAIKey = ((Select-String -Path $EnvFile -Pattern '^OPENAI_API_KEY=(.+)$').Matches[0].Groups[1].Value)
     }
 
     if ($NeedsComposio) {
-        $ComposioKey = Read-PrivateValue "Paste your NEW Composio API key"
-        if ([string]::IsNullOrWhiteSpace($ComposioKey)) { throw "A Composio API key is required." }
+        $ComposioKey = Read-PrivateValue "Composio API key (optional Sheets and Slack)"
     }
     else {
         $ComposioKey = ((Select-String -Path $EnvFile -Pattern '^COMPOSIO_API_KEY=(.+)$').Matches[0].Groups[1].Value)
     }
 
+    $ComposioEnabled = if ([string]::IsNullOrWhiteSpace($ComposioKey)) { "false" } else { "true" }
+
     @"
 OPENAI_API_KEY=$OpenAIKey
 OPENAI_MODEL=gpt-5.4-mini
 COMPOSIO_API_KEY=$ComposioKey
-COMPOSIO_ENABLED=true
-COMPOSIO_USER_ID=mahir
+COMPOSIO_ENABLED=$ComposioEnabled
 COMPOSIO_TOOLKITS=GOOGLESHEETS,SLACK
 COMPOSIO_CACHE_DIR=data/.composio
+TRACKER_DB_FILE=data/terra.db
+SESSION_COOKIE_SECURE=false
 "@ | Set-Content -Path $EnvFile -Encoding utf8
 
     $OpenAIKey = $null

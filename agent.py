@@ -17,8 +17,9 @@ def calculate_annual_footprint(
     flights_km_year: float,
     high_carbon_meals_day: float,
     landfill_kg_week: float,
+    factor_set: str = "malaysia_peninsular_2024",
 ) -> str:
-    """Calculate illustrative annual emissions in tonnes CO2e by category."""
+    """Calculate planning emissions in tonnes CO2e by category."""
     result = annual_emissions(
         {
             "electricity": electricity_kwh_month,
@@ -26,7 +27,8 @@ def calculate_annual_footprint(
             "flights": flights_km_year,
             "diet": high_carbon_meals_day,
             "waste": landfill_kg_week,
-        }
+        },
+        factor_set,
     )
     return json.dumps(result)
 
@@ -71,5 +73,19 @@ def build_agent(extra_tools: list | None = None) -> Agent:
 
 async def create_plan(payload: dict, extra_tools: list | None = None) -> str:
     prompt = "Create a 90-day plan from this tracker state:\n" + json.dumps(payload, indent=2)
-    result = await Runner.run(build_agent(extra_tools), prompt)
+    result = await Runner.run(build_agent(extra_tools), prompt, max_turns=8)
+    return str(result.final_output)
+
+
+async def run_connected_action(instruction: str, payload: dict, tools: list) -> str:
+    agent = Agent(
+        name="Terra Integration Operator",
+        model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
+        instructions=(
+            "Perform only the explicitly requested connected-app action. Use the supplied tools, "
+            "do not perform additional writes, and return a concise confirmation with any resulting URL."
+        ),
+        tools=tools,
+    )
+    result = await Runner.run(agent, f"{instruction}\n\nTracker data:\n{json.dumps(payload, indent=2)}", max_turns=10)
     return str(result.final_output)
