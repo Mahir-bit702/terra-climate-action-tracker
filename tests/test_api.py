@@ -10,6 +10,7 @@ os.environ["TRACKER_DB_FILE"] = TEST_DB
 
 from fastapi.testclient import TestClient
 
+import app as app_module
 from app import app
 
 
@@ -40,7 +41,7 @@ def test_frontend_contains_account_and_integration_workflows():
     response = client.get("/")
     assert response.status_code == 200
     assert "Create your account" in response.text
-    assert "Export to Sheets" in response.text
+    assert "Connect Google Sheets" in response.text
 
 
 def test_dashboard_requires_authentication():
@@ -105,6 +106,30 @@ def test_enabled_confirmation_still_requires_configured_composio(monkeypatch):
     monkeypatch.setenv("COMPOSIO_ENABLED", "false")
     response = client.post("/api/integrations/google-sheets", json={"confirmed": True})
     assert response.status_code == 503
+
+
+def test_connection_setup_requires_enabled_composio(monkeypatch):
+    monkeypatch.setenv("COMPOSIO_ENABLED", "false")
+    response = client.post("/api/integrations/connect/google-sheets")
+    assert response.status_code == 503
+
+
+def test_connection_setup_returns_hosted_authorization_url(monkeypatch):
+    monkeypatch.setenv("COMPOSIO_ENABLED", "true")
+    monkeypatch.setenv("COMPOSIO_API_KEY", "test-key")
+    monkeypatch.setattr(
+        app_module,
+        "connection_status",
+        lambda _user_id: {"google_sheets": False, "slack": False},
+    )
+    monkeypatch.setattr(
+        app_module,
+        "create_connection_link",
+        lambda _user_id, _integration, _callback_url: "https://connect.composio.test/session",
+    )
+    response = client.post("/api/integrations/connect/google-sheets")
+    assert response.status_code == 200
+    assert response.json()["redirect_url"].startswith("https://")
 
 
 def test_action_fields_are_constrained():

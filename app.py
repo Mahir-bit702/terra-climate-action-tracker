@@ -15,10 +15,11 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
+from starlette.concurrency import run_in_threadpool
 
 from agent import create_plan, run_connected_action
 from climate import FACTOR_SETS, action_score, annual_emissions, factor_catalog, summarize_actions
-from composio_service import get_tools, status as composio_status
+from composio_service import connection_status, create_connection_link, get_tools, status as composio_status
 from database import Database
 
 
@@ -214,8 +215,29 @@ async def ai_plan(user: dict = Depends(current_user)) -> dict:
 
 
 @app.get("/api/integrations")
-async def integrations(_: dict = Depends(current_user)) -> dict:
-    return composio_status()
+async def integrations(user: dict = Depends(current_user)) -> dict:
+    return await run_in_threadpool(composio_status, user["id"])
+
+
+@app.post("/api/integrations/connect/{integration}")
+async def connect_integration(
+    integration: Literal["google-sheets", "slack"],
+    request: Request,
+    user: dict = Depends(current_user),
+) -> dict:
+    if not composio_status()["enabled"]:
+        raise HTTPException(status_code=503, detail="Composio is not enabled")
+    connections = await run_in_threadpool(connection_status, user["id"])
+    connection_key = "google_sheets" if integration == "google-sheets" else "slack"
+    if connections[connection_key]:
+        return {"connected": True}
+    base_url = os.getenv("PUBLIC_BASE_URL", str(request.base_url)).rstrip("/")
+    callback_url = f"{base_url}/?integration={integration}"
+    try:
+        redirect_url = await run_in_threadpool(create_connection_link, user["id"], integration, callback_url)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Connection setup failed: {type(exc).__name__}") from exc
+    return {"connected": False, "redirect_url": redirect_url}
 
 
 @app.post("/api/integrations/google-sheets")
@@ -224,8 +246,11 @@ async def export_google_sheet(request: ExportRequest, user: dict = Depends(curre
         raise HTTPException(status_code=400, detail="Explicit confirmation is required")
     if not composio_status()["enabled"]:
         raise HTTPException(status_code=503, detail="Composio is not enabled")
+    connections = await run_in_threadpool(connection_status, user["id"])
+    if not connections["google_sheets"]:
+        raise HTTPException(status_code=409, detail="Connect Google Sheets first")
     try:
-        tools = get_tools(user["id"], ["GOOGLESHEETS"])
+        tools = await run_in_threadpool(get_tools, user["id"], ["GOOGLESHEETS"])
         result = await run_connected_action(
             "Create a Google Sheet named 'Terra Climate Action Tracker' containing a baseline summary and action register.",
             dashboard_payload(user["id"]),
@@ -242,8 +267,11 @@ async def share_slack(request: SlackShareRequest, user: dict = Depends(current_u
         raise HTTPException(status_code=400, detail="Explicit confirmation is required")
     if not composio_status()["enabled"]:
         raise HTTPException(status_code=503, detail="Composio is not enabled")
+    connections = await run_in_threadpool(connection_status, user["id"])
+    if not connections["slack"]:
+        raise HTTPException(status_code=409, detail="Connect Slack first")
     try:
-        tools = get_tools(user["id"], ["SLACK"])
+        tools = await run_in_threadpool(get_tools, user["id"], ["SLACK"])
         result = await run_connected_action(
             f"Post a concise climate progress summary to the Slack channel {request.channel}. Send only one message.",
             dashboard_payload(user["id"]),

@@ -1,4 +1,4 @@
-const state = { dashboard: null, filter: "all", authMode: "register", user: null };
+const state = { dashboard: null, integrations: null, filter: "all", authMode: "register", user: null };
 const $ = (selector) => document.querySelector(selector);
 const categories = { electricity: "Electricity", driving: "Driving", flights: "Flights", diet: "Diet", waste: "Waste" };
 
@@ -68,10 +68,7 @@ function renderDashboard(data) {
   $("#completion-bar").style.width = `${completion}%`;
   $("#target-copy").textContent = `${data.profile.reduction_target}% reduction target by ${data.profile.target_year}`;
 
-  const integration = data.integrations;
-  const pill = $("#sync-pill");
-  pill.innerHTML = `<span></span>${integration.enabled ? "Composio connected" : "Local mode"}`;
-  pill.classList.toggle("connected", integration.enabled);
+  renderIntegrationStatus(data.integrations);
 
   const max = Math.max(...Object.keys(categories).map((key) => data.emissions[key]), 0.01);
   $("#emission-bars").innerHTML = Object.entries(categories).map(([key, label]) => `
@@ -85,6 +82,20 @@ function renderDashboard(data) {
   $("#focus-list").innerHTML = data.actions.slice(0, 3).map((a) => `<div class="focus-item"><span>${escapeHtml(a.title)}</span><span>${format(a.reduction)} t</span></div>`).join("");
   renderFactorCatalog(data.factor_catalog);
   renderActions();
+}
+
+function renderIntegrationStatus(integration) {
+  state.integrations = integration;
+  const connections = integration.connections || {};
+  const sheetsConnected = Boolean(connections.google_sheets);
+  const slackConnected = Boolean(connections.slack);
+  const pill = $("#sync-pill");
+  const label = sheetsConnected || slackConnected ? "Connected apps ready" : integration.enabled ? "Connect apps" : "Local mode";
+  pill.innerHTML = `<span></span>${label}`;
+  pill.classList.toggle("connected", sheetsConnected || slackConnected);
+  $("#export-sheets").textContent = sheetsConnected ? "Export to Sheets" : "Connect Google Sheets";
+  $("#share-slack").textContent = slackConnected ? "Send update" : "Connect Slack";
+  $("#slack-channel").disabled = !slackConnected;
 }
 
 function renderActions() {
@@ -108,8 +119,19 @@ async function updateStatus(event) {
 }
 
 async function loadDashboard() {
-  try { renderDashboard(await api("/api/dashboard")); }
+  try {
+    renderDashboard(await api("/api/dashboard"));
+    renderIntegrationStatus(await api("/api/integrations"));
+  }
   catch (error) { if (error.message !== "Authentication required") toast(error.message); }
+}
+
+async function connectIntegration(integration) {
+  const result = await api(`/api/integrations/connect/${integration}`, { method: "POST", body: "{}" });
+  if (result.connected) return loadDashboard();
+  const target = new URL(result.redirect_url);
+  if (target.protocol !== "https:") throw new Error("Invalid authorization URL");
+  window.location.assign(target.href);
 }
 
 function configureAuthForm() {
@@ -199,6 +221,12 @@ $("#plan-button").addEventListener("click", async () => {
 });
 
 $("#export-sheets").addEventListener("click", async () => {
+  if (!state.integrations?.connections?.google_sheets) {
+    const button = $("#export-sheets"); button.disabled = true; button.textContent = "Connecting…";
+    try { await connectIntegration("google-sheets"); }
+    catch (error) { toast(error.message); button.disabled = false; button.textContent = "Connect Google Sheets"; }
+    return;
+  }
   if (!confirm("Create a new Google Sheet containing this tracker data?")) return;
   const button = $("#export-sheets"); button.disabled = true; button.textContent = "Exporting…";
   try {
@@ -209,6 +237,12 @@ $("#export-sheets").addEventListener("click", async () => {
 });
 
 $("#share-slack").addEventListener("click", async () => {
+  if (!state.integrations?.connections?.slack) {
+    const button = $("#share-slack"); button.disabled = true; button.textContent = "Connecting…";
+    try { await connectIntegration("slack"); }
+    catch (error) { toast(error.message); button.disabled = false; button.textContent = "Connect Slack"; }
+    return;
+  }
   const channel = $("#slack-channel").value.trim();
   if (!channel) return toast("Enter a Slack channel");
   if (!confirm(`Post one climate progress update to ${channel}?`)) return;
@@ -222,11 +256,15 @@ $("#share-slack").addEventListener("click", async () => {
 
 async function init() {
   configureAuthForm();
+  const callback = new URLSearchParams(window.location.search);
   try {
     const auth = await api("/api/auth/status");
     if (auth.authenticated) { setUser(auth.user); await loadDashboard(); }
     else showAuth();
   } catch (error) { toast(error.message); }
+  if (callback.get("status") === "success") toast("Connected account ready");
+  if (callback.get("status") === "failed") toast("Account connection failed");
+  if (callback.has("status")) window.history.replaceState({}, "", `${window.location.pathname}${window.location.hash}`);
 }
 
 init();

@@ -28,7 +28,7 @@ Terra is a planning tool, **not an audited greenhouse-gas inventory**.
 - **Per-user workspaces:** SQLite persistence, PBKDF2 password hashing, and server-side sessions.
 - **Measurable action:** impact, confidence, cost, effort, owner, deadline, status, and evidence.
 - **Agentic planning:** a focused OpenAI Agents SDK agent with deterministic calculation tools.
-- **Connected execution:** user-confirmed Google Sheets export and one-message Slack updates through Composio.
+- **Connected execution:** user-scoped Google Sheets and Slack OAuth connections followed by confirmed external writes through Composio.
 - **Safe defaults:** secrets, databases, local evidence, caches, and virtual environments are ignored.
 - **Portfolio-ready:** responsive UI, one-click Windows setup, Docker, Render blueprint, and GitHub Actions CI.
 
@@ -88,6 +88,7 @@ Open http://127.0.0.1:8000.
 | `COMPOSIO_API_KEY` | Enables connected-app tools. |
 | `COMPOSIO_ENABLED` | Must be `true` before Composio tools are exposed. |
 | `COMPOSIO_TOOLKITS` | Toolkit allowlist; defaults to Google Sheets and Slack. |
+| `PUBLIC_BASE_URL` | Optional public origin used for OAuth callbacks; otherwise inferred from the request. |
 | `TRACKER_DB_FILE` | SQLite path; defaults to `data/terra.db`. |
 | `SESSION_COOKIE_SECURE` | Set to `true` behind production HTTPS. |
 
@@ -97,7 +98,7 @@ Open http://127.0.0.1:8000.
 python -m pip install -e ".[composio]"
 ```
 
-Then configure `COMPOSIO_API_KEY`, set `COMPOSIO_ENABLED=true`, and authorize only the accounts Terra needs in Composio. The interface asks for confirmation immediately before every external write.
+Then configure `COMPOSIO_API_KEY` and set `COMPOSIO_ENABLED=true`. Signed-in users can click **Connect Google Sheets** or **Connect Slack** to complete a hosted, user-scoped OAuth flow. The interface asks for confirmation immediately before every external write.
 
 ## Test
 
